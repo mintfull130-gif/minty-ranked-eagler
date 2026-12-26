@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MINTY RANKED EAGLER</title>
+  <style>
+    :root {
+      --mint: #2ef2b8;
+      --mint-dim: rgba(46, 242, 184, 0.16);
+      --mint-glow: rgba(46, 242, 184, 0.35);
+      --ink: #070a0d;
+      --panel: rgba(12, 17, 22, 0.8);
+      --glass: rgba(14, 19, 24, 0.72);
+      --glass-strong: rgba(10, 14, 19, 0.94);
+      --line: rgba(255, 255, 255, 0.12);
+      --border-mint: rgba(46, 242, 184, 0.45);
+      --text: #f1f6f5;
+      --muted: #8ea3a0;
+      --gold: #ffce54;
+      --purple: #b78aff;
+      --red: #ff5b6e;
+      --blue: #5ea2ff;
+    }
+
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--ink);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: var(--text);
+    }
+
+    #bg-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% 100%, rgba(46,242,184,0.14), transparent 65%),
+        radial-gradient(circle at 80% 20%, rgba(28, 86, 98, 0.28), transparent 50%),
+        linear-gradient(180deg, #06090d 0%, #0b1418 55%, #07100e 100%);
+    }
+
+    #game_frame {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; display: none;
+    }
+    body.in-game #game_frame { display: block; z-index: 50; }
+    body.in-game #homescreen, body.in-game #bg-canvas { display: none; }
+
+    .glass-poly {
+      background: var(--glass);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      border: 1px solid var(--line);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+
+    @keyframes recPulse { 50% { opacity: 0.2; } }
+    .rec-live #rec-dot { animation: recPulse 1s infinite; }
+
+    /* ===== HOMESCREEN ===== */
+    #homescreen {
+      position: fixed; inset: 0; z-index: 10;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 26px 40px;
+    }
+    .top-bar { display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 900; letter-spacing: 2px; font-size: 16px; }
+    .brand-mark { width: 14px; height: 14px; background: var(--mint); transform: rotate(45deg); box-shadow: 0 0 18px var(--mint); }
+    .brand span { color: var(--mint); }
+    .top-pills { display: flex; align-items: center; gap: 10px; }
+    .pill {
+      background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(14px);
+      padding: 8px 14px; border-radius: 6px; font-size: 12px; font-weight: 700;
+      color: var(--text); cursor: pointer; transition: border-color 0.15s;
+    }
+    .pill:hover { border-color: var(--mint); }
+    .pill-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--mint); margin-right: 6px; box-shadow: 0 0 8px var(--mint); }
+
+    .stage {
+      flex: 1; display: grid; grid-template-columns: 1.15fr 0.85fr;
+      align-items: center; gap: 20px; max-width: 1280px; width: 100%; margin: 0 auto;
+    }
+    .hero-eyebrow { font-size: 12px; font-weight: 800; letter-spacing: 3px; color: var(--mint); text-transform: uppercase; margin-bottom: 10px; }
+    .hero-title { font-size: clamp(44px, 6vw, 76px); font-weight: 900; line-height: 0.94; margin: 0 0 14px; letter-spacing: -1.5px; text-shadow: 0 12px 40px rgba(0,0,0,0.65); }
+    .hero-title em { font-style: normal; color: var(--mint); }
+    .hero-sub { font-size: 14.5px; color: var(--muted); max-width: 470px; line-height: 1.55; margin: 0 0 28px; }
+
+    .cta-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .btn-play {
+      padding: 18px 50px; font-size: 20px; font-weight: 900; letter-spacing: 2.5px;
+      color: #03150f; background: var(--mint); border: none; border-radius: 6px; cursor: pointer;
+      box-shadow: 0 0 36px var(--mint-glow), 0 12px 30px rgba(0,0,0,0.5);
+      transition: transform 0.14s, box-shadow 0.14s;
+    }
+    .btn-play:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 0 54px rgba(46,242,184,0.55); }
+    .btn-lb {
+      padding: 18px 26px; font-size: 14px; font-weight: 900; letter-spacing: 1.4px;
+      color: var(--gold); background: rgba(255,206,84,0.1);
+      border: 1px solid rgba(255,206,84,0.45); border-radius: 6px; cursor: pointer;
+      backdrop-filter: blur(12px); transition: transform 0.14s, background 0.14s;
+    }
+    .btn-lb:hover { transform: translateY(-2px); background: rgba(255,206,84,0.18); }
+    .btn-ghost {
+      padding: 18px 22px; font-size: 13px; font-weight: 800; letter-spacing: 1px;
+      color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
+    }
+    .btn-ghost:hover { border-color: var(--mint); }
+
+    /* ===== EQUIPPED SKIN CANVAS RIG ===== */
+    .skin-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; perspective: 900px; }
+    .player-rig {
+      position: relative; width: 180px; height: 300px;
+      transform-style: preserve-3d; transition: transform 0.08s linear;
+      filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.65));
+    }
+    .mc-part { position: absolute; left: 50%; image-rendering: pixelated; image-rendering: crisp-edges; }
+    .mc-head { width: 72px; height: 72px; top: 8px; margin-left: -36px; }
+    .mc-torso { width: 72px; height: 108px; top: 84px; margin-left: -36px; }
+    .mc-arm.left { width: 36px; height: 108px; top: 84px; margin-left: -76px; }
+    .mc-arm.right { width: 36px; height: 108px; top: 84px; margin-left: 40px; }
+    .mc-leg.left { width: 36px; height: 108px; top: 196px; margin-left: -36px; }
+    .mc-leg.right { width: 36px; height: 108px; top: 196px; margin-left: 0px; }
+    .skin-pedestal {
+      width: 190px; height: 22px; margin-top: 6px; border-radius: 50%;
+      background: radial-gradient(ellipse, rgba(46,242,184,0.38), transparent 70%);
+      border: 1px solid rgba(46,242,184,0.3);
+    }
+    .skin-tag {
+      margin-top: 12px; display: flex; align-items: center; gap: 8px;
+      background: var(--panel); border: 1px solid var(--line);
+      padding: 7px 14px; border-radius: 6px; font-size: 12px; font-weight: 800;
+    }
+    .skin-tag button {
+      background: none; border: 1px solid var(--line); color: var(--mint);
+      font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 4px; cursor: pointer;
+    }
+
+    .bottom-bar { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); }
+    .bottom-bar b { color: var(--text); }
+
+    /* ===== SHARED MODALS ===== */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 30;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(4, 7, 10, 0.8); backdrop-filter: blur(14px);
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      width: 920px; max-width: 94vw; max-height: 90vh; overflow-y: auto;
+      background: rgba(11, 16, 21, 0.96); border: 1px solid var(--line);
+      border-radius: 10px; padding: 26px 28px; box-shadow: 0 30px 90px rgba(0,0,0,0.8);
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .modal-head h2 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: 0.5px; }
+    .modal-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .modal-btn {
+      background: none; border: 1px solid var(--line); color: var(--text);
+      padding: 7px 14px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px;
+    }
+    .modal-btn:hover { border-color: var(--mint); color: var(--mint); }
+    .modal-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .mode-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .mode-card {
+      text-align: left; background: rgba(255,255,255,0.03); border: 1px solid var(--line);
+      border-radius: 8px; padding: 20px; cursor: pointer; color: var(--text);
+      transition: transform 0.14s, border-color 0.14s, background 0.14s;
+    }
+    .mode-card:hover { transform: translateY(-2px); border-color: var(--mint); background: rgba(46,242,184,0.07); }
+    .badge { display: inline-block; font-size: 10px; font-weight: 900; letter-spacing: 1px; padding: 3px 8px; border-radius: 4px; margin-bottom: 10px; }
+    .b-mint { background: rgba(46,242,184,0.16); color: var(--mint); }
+    .b-gold { background: rgba(255,206,84,0.15); color: var(--gold); }
+    .b-blue { background: rgba(94,162,255,0.15); color: var(--blue); }
+    .b-red { background: rgba(255,91,110,0.15); color: var(--red); }
+    .b-purple { background: rgba(183,138,255,0.18); color: var(--purple); }
+    .mode-card h3 { margin: 0 0 6px; font-size: 19px; font-weight: 900; }
+    .mode-card p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+
+    .section-label {
+      font-size: 11px; font-weight: 900; letter-spacing: 2px; color: var(--muted);
+      text-transform: uppercase; margin: 16px 0 10px; display: flex; align-items: center; gap: 8px;
+    }
+    .section-label::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+    .kit-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .kit-card {
+      text-align: left; background: rgba(255,255,255,0.03); border: 1px solid var(--line);
+      border-radius: 8px; padding: 15px; cursor: pointer; color: var(--text);
+      transition: transform 0.12s, border-color 0.12s, background 0.12s;
+    }
+    .kit-card:hover { transform: translateY(-2px); border-color: var(--mint); background: rgba(46,242,184,0.08); }
+    .kit-card.plugin:hover { border-color: var(--purple); background: rgba(183,138,255,0.09); }
+    .kit-name { font-size: 15px; font-weight: 900; margin: 4px 0; }
+    .kit-desc { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+
+    /* Leaderboard Chips */
+    .lb-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .lb-chip {
+      background: rgba(255,255,255,0.05); border: 1px solid var(--line); color: var(--muted);
+      padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .lb-chip.active { background: var(--mint-dim); border-color: var(--border-mint); color: var(--mint); }
+
+    /* Queue / Match Found */
+    .queue-box { width: 520px; text-align: center; padding: 36px 28px; }
+    .spinner {
+      width: 54px; height: 54px; margin: 0 auto 18px;
+      border: 4px solid rgba(46,242,184,0.18); border-top-color: var(--mint);
+      border-radius: 50%; animation: spin 0.85s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .vs-row { display: none; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; margin: 20px 0 24px; }
+    .vs-card { background: rgba(255,255,255,0.04); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+    .vs-card b { display: block; font-size: 15px; margin-bottom: 4px; }
+    .vs-card span { font-size: 12px; color: var(--mint); font-weight: 800; }
+    .vs-tag { font-size: 20px; font-weight: 900; color: var(--gold); }
+    .queue-timer { font-size: 22px; font-weight: 900; color: var(--mint); margin: 10px 0 20px; font-family: monospace; }
+
+    /* ===== IN-GAME DRAGGABLE HUD ===== */
+    .hud-widget {
+      position: fixed; z-index: 9000; cursor: grab;
+      padding: 6px 12px; border-radius: 10px;
+      font-size: 12px; font-weight: 700; letter-spacing: 0.4px;
+      display: none;
+    }
+    body.in-game .hud-widget:not(.hidden) { display: flex; }
+    body.in-game #hud-keystrokes.hud-widget:not(.hidden) { display: grid; }
+    .hud-widget:hover { border-color: var(--border-mint); }
+    .hud-widget:active { cursor: grabbing; }
+    .hud-widget.hidden { display: none !important; }
+
+    #hud-brand { top: 12px; left: 12px; align-items: center; gap: 8px; color: var(--mint); font-weight: 900; }
+    .mint-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 10px var(--mint); }
+    #hud-dawn { top: 12px; left: 175px; gap: 12px; }
+    .stat-label { color: var(--muted); margin-right: 4px; }
+    #hud-potion { top: 52px; left: 12px; align-items: center; gap: 8px; color: var(--red); }
+    #hud-perspective { top: 52px; left: 175px; color: var(--blue); }
+    #hud-rec { top: 12px; right: 16px; color: var(--red); align-items: center; gap: 8px; }
+    #hud-sprint { bottom: 16px; right: 16px; color: var(--mint); }
+    #hud-keystrokes {
+      bottom: 16px; left: 16px; padding: 6px;
+      gap: 4px; grid-template-columns: repeat(3, 38px); text-align: center;
+    }
+    .key-cap {
+      background: rgba(255,255,255,0.06); border: 1px solid var(--line);
+      border-radius: 7px; padding: 9px 0; font-size: 12px; font-weight: 800;
+    }
+    .key-cap.active { background: var(--mint); color: #05130f; border-color: var(--mint); }
+    .key-wide { grid-column: span 3; padding: 6px 0; font-size: 11px; color: var(--muted); }
+
+    /* ===== RIGHT-SHIFT CLIENT HUB ===== */
+    #oneclient-overlay {
+      position: fixed; inset: 0; z-index: 9999;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(4, 7, 10, 0.62); backdrop-filter: blur(8px);
+    }
+    #oneclient-overlay.open { display: flex; }
+    .client-window {
+      width: 920px; max-width: 95vw; height: 570px; max-height: 92vh;
+      border-radius: 14px; overflow: hidden; display: grid; grid-template-columns: 215px 1fr;
+      background: var(--glass-strong); border: 1px solid var(--line);
+      box-shadow: 0 24px 80px rgba(0,0,0,0.75);
+    }
+    .sidebar { border-right: 1px solid var(--line); padding: 18px 12px; display: flex; flex-direction: column; gap: 5px; background: rgba(255,255,255,0.02); }
+    .sidebar-logo { font-size: 15px; font-weight: 900; color: var(--mint); padding: 4px 10px 14px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+    .sidebar-logo span { color: var(--text); font-weight: 600; font-size: 10.5px; display: block; opacity: 0.65; }
+    .nav-btn {
+      width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid transparent; background: transparent; color: var(--muted);
+      font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .nav-btn:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+    .nav-btn.active { color: var(--mint); background: var(--mint-dim); border-color: var(--border-mint); }
+    .sidebar-footer { margin-top: auto; font-size: 11px; color: var(--muted); padding: 8px 10px; }
+
+    .panel-area { padding: 20px 24px; overflow-y: auto; }
+    .tab-page { display: none; }
+    .tab-page.active { display: block; }
+    .page-title { font-size: 20px; font-weight: 900; margin: 0 0 4px; }
+    .page-sub { font-size: 12px; color: var(--muted); margin: 0 0 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .card {
+      background: rgba(255,255,255,0.035); border: 1px solid var(--line);
+      border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .card-head { display: flex; justify-content: space-between; align-items: center; }
+    .card-title { font-size: 14px; font-weight: 800; }
+    .card-desc { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+    .toggle {
+      width: 40px; height: 22px; border-radius: 999px; background: rgba(255,255,255,0.12);
+      position: relative; cursor: pointer; border: none; transition: background 0.18s;
+    }
+    .toggle::after {
+      content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+      border-radius: 50%; background: #fff; transition: transform 0.18s;
+    }
+    .toggle.on { background: var(--mint); }
+    .toggle.on::after { transform: translateX(18px); background: #041510; }
+    .btn-mint {
+      background: var(--mint); color: #041510; border: none; padding: 9px 12px;
+      border-radius: 7px; font-weight: 900; font-size: 12px; cursor: pointer;
+    }
+    .btn-mint:disabled { opacity: 0.4; cursor: not-allowed; }
+    .text-input {
+      flex: 1; background: rgba(0,0,0,0.45); border: 1px solid var(--line);
+      color: var(--text); padding: 9px 12px; border-radius: 7px; font-size: 12.5px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { text-align: left; color: var(--muted); font-weight: 700; padding: 8px; border-bottom: 1px solid var(--line); }
+    td { padding: 9px 8px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .elo-pill { color: var(--mint); font-weight: 800; }
+
+    #toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      z-index: 10000; display: none; background: var(--mint); color: #041510;
+      padding: 10px 20px; border-radius: 6px; font-size: 13px; font-weight: 900;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+    }
+
+    @media (max-width: 820px) {
+      #homescreen { padding: 20px; }
+      .stage { grid-template-columns: 1fr; text-align: center; }
+      .cta-row { justify-content: center; }
+      .skin-stage { display: none; }
+      .mode-grid, .kit-grid, .grid-2 { grid-template-columns: 1fr; }
+      .client-window { grid-template-columns: 1fr; height: auto; }
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="bg-canvas"></canvas>
+  <div id="game_frame"></div>
+
+  <!-- ===== HOMESCREEN ===== -->
+  <div id="homescreen">
+    <div class="top-bar">
+      <div class="brand"><span class="brand-mark"></span>MINTY <span>RANKED</span></div>
+      <div class="top-pills">
+        <div class="pill"><span class="pill-dot"></span>1.8.8 BUILD</div>
+        <div class="pill" id="elo-pill">ELO: 1000</div>
+        <button class="pill" onclick="toggleModMenu()">MODS / OBS / PACKS / MUSIC</button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div>
+        <div class="hero-eyebrow">EAGLERCRAFT ULTIMATE CLIENT</div>
+        <h1 class="hero-title">MINTY<br/><em>RANKED</em><br/>EAGLER</h1>
+        <p class="hero-sub">
+          Built-in Dawn Frames OBS recorder, Perspective Mod, Potion Counter,
+          OneClient Spotify music, Mod Store, Resource Packs & Ranked Duels.
+        </p>
+        <div class="cta-row">
+          <button class="btn-play" onclick="openModes()">PLAY</button>
+          <button class="btn-lb" onclick="openLeaderboards()">🏆 LEADERBOARDS</button>
+          <button class="btn-ghost" onclick="document.getElementById('skin-file').click()">UPLOAD SKIN</button>
+          <input type="file" id="skin-file" accept="image/png" hidden onchange="loadSkinFile(event)" />
+        </div>
+      </div>
+
+      <div class="skin-stage">
+        <div class="player-rig" id="player-rig">
+          <canvas class="mc-part mc-head" id="mc-head" width="8" height="8"></canvas>
+          <canvas class="mc-part mc-torso" id="mc-torso" width="8" height="12"></canvas>
+          <canvas class="mc-part mc-arm left" id="mc-arm-l" width="4" height="12"></canvas>
+          <canvas class="mc-part mc-arm right" id="mc-arm-r" width="4" height="12"></canvas>
+          <canvas class="mc-part mc-leg left" id="mc-leg-l" width="4" height="12"></canvas>
+          <canvas class="mc-part mc-leg right" id="mc-leg-r" width="4" height="12"></canvas>
+        </div>
+        <div class="skin-pedestal"></div>
+        <div class="skin-tag">
+          <span id="player-name">Guest_Minty</span>
+          <button onclick="renamePlayer()">EDIT</button>
+          <button onclick="resetToSteve()">RESET</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-bar">
+      <div>Press <b>RIGHT SHIFT</b> anytime for Mods, Dawn Frames Recorder, Resource Packs & Spotify</div>
+      <div><b>MINTY SHIELD v2</b> • ACTIVE</div>
+    </div>
+  </div>
+
+  <!-- ===== 1. MAIN MODE SELECTOR ===== -->
+  <div id="mode-modal" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h2>SELECT GAMEMODE</h2>
+          <div class="modal-sub">Jump into classic Eaglercraft or queue into Minty Duels</div>
+        </div>
+        <button class="modal-btn" onclick="closeAll()">CLOSE</button>
+      </div>
+      <div class="mode-grid">
+        <button class="mode-card" onclick="openKits('ranked')">
+          <span class="badge b-mint">ELO ENABLED</span>
+          <h3>Ranked Duels</h3>
+          <p>Choose your kit & get matched into a live 1v1 duel server for Elo.</p>
+        </button>
+        <button class="mode-card" onclick="openKits('unranked')">
+          <span class="badge b-gold">CASUAL</span>
+          <h3>Unranked Duels</h3>
+          <p>Pick any duel kit—including plugin modes—with zero Elo risk.</p>
+        </button>
+        <button class="mode-card" onclick="launchRegularEagler('survival')">
+          <span class="badge b-blue">SINGLEPLAYER</span>
+          <h3>Survival</h3>
+          <p>Go straight to the normal Eaglercraft Survival & Singleplayer screen.</p>
+        </button>
+        <button class="mode-card" onclick="launchRegularEagler('multiplayer')">
+          <span class="badge b-red">SERVERS</span>
+          <h3>Multiplayer</h3>
+          <p>Open the regular Eaglercraft Multiplayer server list.</p>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 2. DUELS KIT SELECTOR ===== -->
+  <div id="kit-modal" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h2 id="kit-modal-title">RANKED DUELS — PICK YOUR KIT</h2>
+          <div class="modal-sub">Selecting a kit starts matchmaking and sends both players to the duel server.</div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="modal-btn" onclick="openModes()">← BACK</button>
+          <button class="modal-btn" onclick="closeAll()">CLOSE</button>
+        </div>
+      </div>
+
+      <div class="section-label">Core PvP Kits</div>
+      <div class="kit-grid">
+        <button class="kit-card" onclick="startQueue('spear', 'Spear')"><span class="badge b-mint">CORE</span><div class="kit-name">Spear</div><div class="kit-desc">Long-reach lunge & spacing duels.</div></button>
+        <button class="kit-card" onclick="startQueue('mace', 'Mace')"><span class="badge b-mint">CORE</span><div class="kit-name">Mace</div><div class="kit-desc">Wind-burst smash & aerial timing.</div></button>
+        <button class="kit-card" onclick="startQueue('sword', 'Sword')"><span class="badge b-mint">CORE</span><div class="kit-name">Sword</div><div class="kit-desc">Pure diamond sword & pot PvP.</div></button>
+        <button class="kit-card" onclick="startQueue('diasmp', 'Dia SMP')"><span class="badge b-blue">SMP</span><div class="kit-name">Dia SMP</div><div class="kit-desc">Stacked diamond SMP gear, pearls & gaps.</div></button>
+        <button class="kit-card" onclick="startQueue('nethpot', 'NethPot')"><span class="badge b-red">META</span><div class="kit-name">NethPot</div><div class="kit-desc">Netherite armor + splash healing pots.</div></button>
+        <button class="kit-card" onclick="startQueue('crystal', 'Crystal')"><span class="badge b-gold">HIGH SKILL</span><div class="kit-name">Crystal</div><div class="kit-desc">End crystals, obsidian & anchor blasts.</div></button>
+      </div>
+
+      <div class="section-label">Plugin Gamemodes</div>
+      <div class="kit-grid">
+        <button class="kit-card plugin" onclick="startQueue('bliss', 'Bliss')"><span class="badge b-purple">PLUGIN</span><div class="kit-name">Bliss</div><div class="kit-desc">Custom Bliss SMP gems & active abilities.</div></button>
+        <button class="kit-card plugin" onclick="startQueue('strength', 'Strength')"><span class="badge b-purple">PLUGIN</span><div class="kit-name">Strength</div><div class="kit-desc">Strength-stacked weapons & burst combos.</div></button>
+        <button class="kit-card plugin" onclick="startQueue('altar', 'Altar')"><span class="badge b-purple">PLUGIN</span><div class="kit-name">Altar</div><div class="kit-desc">Special Altar relics & mythic duel rules.</div></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 3. GLOBAL LEADERBOARDS MODAL ===== -->
+  <div id="lb-modal" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h2>🏆 GLOBAL ELO LEADERBOARDS</h2>
+          <div class="modal-sub">Top players across every Ranked gamemode</div>
+        </div>
+        <button class="modal-btn" onclick="closeAll()">CLOSE</button>
+      </div>
+      <div class="lb-tabs" id="lb-mode-tabs"></div>
+      <table>
+        <thead><tr><th>#</th><th>Player</th><th>Gamemode</th><th>ELO</th><th>W / L</th></tr></thead>
+        <tbody id="lb-modal-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== 4. QUEUE / MATCH FOUND SCREEN ===== -->
+  <div id="queue-modal" class="modal-overlay">
+    <div class="modal-box queue-box">
+      <div class="spinner" id="q-spinner"></div>
+      <h2 id="q-title" style="margin:0; font-size:24px; font-weight:900;">SEARCHING FOR OPPONENT...</h2>
+      <div id="q-sub" style="color:var(--muted); font-size:13px; margin-top:6px;">Ranked • Spear</div>
+      <div class="queue-timer" id="q-timer">00:00</div>
+      <div class="vs-row" id="vs-row">
+        <div class="vs-card"><b id="vs-me">Guest_Minty</b><span>1000 ELO</span></div>
+        <div class="vs-tag">VS</div>
+        <div class="vs-card"><b id="vs-opp">Opponent</b><span id="vs-opp-elo">1000 ELO</span></div>
+      </div>
+      <button class="modal-btn" id="q-cancel" onclick="cancelQueue()">CANCEL QUEUE</button>
+    </div>
+  </div>
+
+  <!-- ===== IN-GAME DRAGGABLE HUD ===== -->
+  <div id="hud-brand" class="hud-widget glass-poly" data-drag><span class="mint-dot"></span><span>MINTY RANKED</span></div>
+  <div id="hud-dawn" class="hud-widget glass-poly" data-drag>
+    <span><span class="stat-label">FPS</span><span id="val-fps">--</span></span>
+    <span><span class="stat-label">MIN</span><span id="val-min-fps">--</span></span>
+    <span><span class="stat-label">CPS</span><span id="val-cps">0</span></span>
+    <span><span class="stat-label">ELO</span><span style="color:var(--mint)">1000</span></span>
+  </div>
+  <div id="hud-potion" class="hud-widget glass-poly" data-drag><span>🧪 POTS: <b id="val-pots">27</b></span></div>
+  <div id="hud-perspective" class="hud-widget glass-poly" data-drag><span>👁 PERSPECTIVE: <b id="val-persp">OFF (ALT)</b></span></div>
+  <div id="hud-rec" class="hud-widget glass-poly" data-drag>
+    <span id="rec-dot" style="width:9px;height:9px;border-radius:50%;background:#ff5b6e;display:inline-block;"></span>
+    <span id="rec-label">REC 00:00</span>
+  </div>
+  <div id="hud-sprint" class="hud-widget glass-poly" data-drag>[SPRINT: TOGGLED]</div>
+  <div id="hud-keystrokes" class="hud-widget glass-poly" data-drag>
+    <div></div><div class="key-cap" id="k-KeyW">W</div><div></div>
+    <div class="key-cap" id="k-KeyA">A</div><div class="key-cap" id="k-KeyS">S</div><div class="key-cap" id="k-KeyD">D</div>
+    <div class="key-cap key-wide" id="k-Space">SPACE</div>
+    <div class="key-cap key-wide" id="k-LMB">LMB • 0 CPS</div>
+  </div>
+
+  <!-- ===== RIGHT-SHIFT CLIENT HUB ===== -->
+  <div id="oneclient-overlay">
+    <div class="client-window">
+      <div class="sidebar">
+        <div class="sidebar-logo">
+          MINTY RANKED
+          <span>LUNAR • DAWN • ONE UI</span>
+        </div>
+        <button class="nav-btn active" data-tab="mods">✦ Mod Store</button>
+        <button class="nav-btn" data-tab="recorder">● Dawn Frames (OBS)</button>
+        <button class="nav-btn" data-tab="packs">◈ Resource Packs</button>
+        <button class="nav-btn" data-tab="music">♪ Spotify Music</button>
+        <button class="nav-btn" data-tab="ranked">⚔ Quick Queue</button>
+        <button class="nav-btn" data-tab="anticheat">🛡 Minty Shield</button>
+        <div class="sidebar-footer">
+          Hold <b>ALT</b> for Perspective HUD.<br/>
+          <button class="modal-btn" style="width:100%; margin-top:8px;" onclick="toggleModMenu()">Close Menu</button>
+          <button class="modal-btn" style="width:100%; margin-top:6px;" onclick="returnHome()">Homescreen</button>
+        </div>
+      </div>
+
+      <div class="panel-area">
+        <!-- MOD STORE -->
+        <div class="tab-page active" id="tab-mods">
+          <h2 class="page-title">Built-in Mod Area</h2>
+          <p class="page-sub">Toggle Lunar, Dawn & OneClient modules live.</p>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span class="card-title">Perspective Mod (Freelook)</span><button class="toggle on" onclick="toggleMod(this,'hud-perspective')"></button></div>
+              <div class="card-desc">360° camera look indicator (hold ALT in-game).</div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span class="card-title">Potion Counter</span><button class="toggle on" onclick="toggleMod(this,'hud-potion')"></button></div>
+              <div class="card-desc">Tracks splash healing pots during NethPot/Sword duels.</div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span class="card-title">FPS / Min / CPS Bar</span><button class="toggle on" onclick="toggleMod(this,'hud-dawn')"></button></div>
+              <div class="card-desc">Clean telemetry bar with min-FPS tracking.</div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span class="card-title">Keystrokes + CPS</span><button class="toggle on" onclick="toggleMod(this,'hud-keystrokes')"></button></div>
+              <div class="card-desc">Draggable WASD, Space, and live LMB CPS.</div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span class="card-title">ToggleSprint</span><button class="toggle on" onclick="toggleMod(this,'hud-sprint')"></button></div>
+              <div class="card-desc">Displays active sprint state on screen.</div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span class="card-title">REC Indicator HUD</span><button class="toggle on" onclick="toggleMod(this,'hud-rec')"></button></div>
+              <div class="card-desc">Shows live Dawn Frames OBS recording timer.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- DAWN FRAMES (BUILT-IN OBS RECORDER) -->
+        <div class="tab-page" id="tab-recorder">
+          <h2 class="page-title">Dawn Frames — Built-in Recorder</h2>
+          <p class="page-sub">Capture your duels in 60 FPS WebM directly from the browser. No OBS download needed.</p>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Capture Settings</span>
+                <span id="rec-status-pill" style="font-size:11px;font-weight:800;color:var(--muted);">IDLE</span>
+              </div>
+              <div class="card-desc">
+                <label style="display:flex;align-items:center;gap:8px;margin-top:6px;cursor:pointer;">
+                  <input type="checkbox" id="rec-audio" checked /> Include Game / Tab Audio
+                </label>
+                <label style="display:flex;align-items:center;gap:8px;margin-top:6px;cursor:pointer;">
+                  <input type="checkbox" id="rec-mic" /> Include Microphone Audio
+                </label>
+              </div>
+              <div style="display:flex;gap:8px;margin-top:6px;">
+                <button class="btn-mint" id="btn-rec-start" onclick="startRecording()">● START RECORDING</button>
+                <button class="modal-btn" id="btn-rec-stop" onclick="stopRecording()" disabled>■ STOP & SAVE</button>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-title">Session Clips</div>
+              <div class="card-desc" id="rec-clips-list">No clips recorded yet this session.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RESOURCE PACKS -->
+        <div class="tab-page" id="tab-packs">
+          <h2 class="page-title">Resource Pack Area</h2>
+          <p class="page-sub">Upload your own .zip pack or pick a competitive preset.</p>
+          <div style="display:flex; gap:10px; margin-bottom:14px;">
+            <button class="btn-mint" onclick="document.getElementById('pack-file').click()">+ UPLOAD .ZIP PACK</button>
+            <input type="file" id="pack-file" accept=".zip" hidden onchange="uploadPack(event)" />
+          </div>
+          <div class="grid-2" id="packs-grid"></div>
+        </div>
+
+        <!-- SPOTIFY / ONECLIENT MUSIC -->
+        <div class="tab-page" id="tab-music">
+          <h2 class="page-title">OneClient Music — Spotify</h2>
+          <p class="page-sub">Paste any Spotify playlist, album, or track URL to play while you duel.</p>
+          <div style="display:flex; gap:8px; margin-bottom:14px;">
+            <input id="spotify-url" class="text-input" placeholder="https://open.spotify.com/playlist/..." />
+            <button class="btn-mint" onclick="loadSpotify()">LOAD</button>
+          </div>
+          <iframe id="spotify-frame" style="border-radius:12px; width:100%; height:352px; border:0;"
+            src="https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M?utm_source=generator&theme=0"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+        </div>
+
+        <!-- QUICK QUEUE -->
+        <div class="tab-page" id="tab-ranked">
+          <h2 class="page-title">Quick Queue</h2>
+          <p class="page-sub">Copy a duel command or open the full kit selector.</p>
+          <div class="grid-2">
+            <div class="card"><div class="card-title">Ranked Duels</div><button class="btn-mint" onclick="toggleModMenu(); openKits('ranked');">OPEN RANKED KITS</button></div>
+            <div class="card"><div class="card-title">Unranked Duels</div><button class="btn-mint" onclick="toggleModMenu(); openKits('unranked');">OPEN UNRANKED KITS</button></div>
+            <div class="card"><div class="card-title">Leaderboards</div><button class="btn-mint" onclick="toggleModMenu(); openLeaderboards();">VIEW TOP ELO</button></div>
+            <div class="card"><div class="card-title">Crystal Queue</div><button class="btn-mint" onclick="copyCmd('/queue ranked crystal')">COPY COMMAND</button></div>
+          </div>
+        </div>
+
+        <!-- ANTI-CHEAT -->
+        <div class="tab-page" id="tab-anticheat">
+          <h2 class="page-title">Minty Shield v2 (Client-Side AC)</h2>
+          <p class="page-sub">Click-entropy, macro timing & CPS spike checks paired with server-side GrimAC.</p>
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Auto-Clicker & Macro Monitor</span>
+              <span id="ac-status" style="color:var(--mint); font-weight:800; font-size:12px;">CLEAN</span>
+            </div>
+            <div class="card-desc">Detects &gt;22 CPS spikes and zero-variance robotic clickers. Flags this session: <b id="ac-flags">0</b>.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script type="text/javascript" src="classes.js"></script>
+  <script>
+    // ===== SERVER URLS (Replace once deployed on Render / Cloudflare Tunnel) =====
+    const DUEL_SERVER_WSS = "wss://your-duel-server.com";
+    const MATCHMAKER_WSS  = "wss://your-backend.onrender.com";
+    const LIVE_LB_API     = "https://your-backend.onrender.com/api/leaderboard";
+
+    const ALL_MODES = ["Overall", "Spear", "Mace", "Sword", "Dia SMP", "NethPot", "Crystal", "Bliss", "Strength", "Altar"];
+    const MOCK_OPPONENTS = ["KairoPvP", "VexMace", "MintySlayer", "CrystalGod_88", "NethPotPro", "BlissKing"];
+
+    let currentQueueType = "ranked", queueTimerId = null, secondsElapsed = 0, mmSocket = null;
+
+    // ===== ANIMATED BACKGROUND =====
+    const canvas = document.getElementById("bg-canvas"), ctx = canvas.getContext("2d");
+    let W, H, particles = [];
+    function resize() { W = canvas.width = innerWidth; H = canvas.height = innerHeight; }
+    resize(); addEventListener("resize", resize);
+    for (let i = 0; i < 48; i++) particles.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 2.2 + 0.6, vy: Math.random() * 0.45 + 0.15, a: Math.random() * 0.55 + 0.15 });
+    (function drawBG() {
+      ctx.clearRect(0, 0, W, H);
+      for (const p of particles) { p.y -= p.vy; if (p.y < -10) { p.y = H + 10; p.x = Math.random() * W; } ctx.fillStyle = `rgba(46,242,184,${p.a})`; ctx.fillRect(p.x, p.y, p.r, p.r); }
+      requestAnimationFrame(drawBG);
+    })();
+
+    // ===== 3D SKIN TILT =====
+    const rig = document.getElementById("player-rig");
+    addEventListener("mousemove", e => {
+      rig.style.transform = `rotateX(${((e.clientY / innerHeight) - 0.5) * -14}deg) rotateY(${((e.clientX / innerWidth) - 0.5) * 26}deg)`;
+    });
+
+    // ===== DEFAULT STEVE + 64x64 / 64x32 SKIN MAPPER =====
+    function drawDefaultSteve() {
+      const fill = (id, fn) => { const c = document.getElementById(id).getContext("2d"); c.clearRect(0,0,c.canvas.width,c.canvas.height); fn(c); };
+      fill("mc-head", c => {
+        c.fillStyle="#b88a68"; c.fillRect(0,0,8,8);
+        c.fillStyle="#4b301c"; c.fillRect(0,0,8,2); c.fillRect(0,2,1,1); c.fillRect(7,2,1,1);
+        c.fillStyle="#ffffff"; c.fillRect(1,4,2,1); c.fillRect(5,4,2,1);
+        c.fillStyle="#4838a8"; c.fillRect(2,4,1,1); c.fillRect(5,4,1,1);
+        c.fillStyle="#9c6b49"; c.fillRect(3,5,2,1); c.fillStyle="#5c3b24"; c.fillRect(2,6,4,1);
+      });
+      fill("mc-torso", c => { c.fillStyle="#00a6a6"; c.fillRect(0,0,8,12); c.fillStyle="#008f8f"; c.fillRect(0,10,8,2); c.fillStyle="#b88a68"; c.fillRect(2,0,4,1); });
+      const arm = c => { c.fillStyle="#00a6a6"; c.fillRect(0,0,4,4); c.fillStyle="#b88a68"; c.fillRect(0,4,4,8); };
+      fill("mc-arm-l", arm); fill("mc-arm-r", arm);
+      const leg = c => { c.fillStyle="#3f3896"; c.fillRect(0,0,4,10); c.fillStyle="#6b6b6b"; c.fillRect(0,10,4,2); };
+      fill("mc-leg-l", leg); fill("mc-leg-r", leg);
+    }
+
+    function applySkinImage(dataUrl) {
+      const img = new Image();
+      img.onload = () => {
+        const isModern = img.height === img.width;
+        const paint = (id, sx, sy, sw, sh, overlay) => {
+          const c = document.getElementById(id).getContext("2d");
+          c.imageSmoothingEnabled = false;
+          c.clearRect(0, 0, sw, sh);
+          c.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+          if (overlay) c.drawImage(img, overlay[0], overlay[1], sw, sh, 0, 0, sw, sh);
+        };
+        paint("mc-head", 8, 8, 8, 8, [40, 8]);
+        paint("mc-torso", 20, 20, 8, 12, isModern ? [20, 36] : null);
+        paint("mc-arm-r", 44, 20, 4, 12, isModern ? [44, 36] : null);
+        paint("mc-arm-l", isModern ? 36 : 44, isModern ? 52 : 20, 4, 12, isModern ? [52, 52] : null);
+        paint("mc-leg-r", 4, 20, 4, 12, isModern ? [4, 36] : null);
+        paint("mc-leg-l", isModern ? 20 : 4, isModern ? 52 : 20, 4, 12, isModern ? [4, 52] : null);
+      };
+      img.src = dataUrl;
+    }
+
+    function loadSkinFile(e) {
+      const file = e.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => { localStorage.setItem("minty_skin", ev.target.result); applySkinImage(ev.target.result); toast("Custom skin equipped!"); };
+      reader.readAsDataURL(file);
+    }
+    function resetToSteve() { localStorage.removeItem("minty_skin"); drawDefaultSteve(); toast("Reset to default Steve skin."); }
+    const savedSkin = localStorage.getItem("minty_skin");
+    savedSkin ? applySkinImage(savedSkin) : drawDefaultSteve();
+
+    const savedName = localStorage.getItem("minty_name");
+    if (savedName) document.getElementById("player-name").textContent = savedName;
+    function renamePlayer() {
+      const n = prompt("Enter your Minty Ranked username:", document.getElementById("player-name").textContent);
+      if (n && n.trim()) { localStorage.setItem("minty_name", n.trim()); document.getElementById("player-name").textContent = n.trim(); }
+    }
+
+    // ===== MODALS & NAVIGATION =====
+    function closeAll() { cancelQueue(true); document.querySelectorAll(".modal-overlay").forEach(m => m.classList.remove("open")); }
+    function openModes() { closeAll(); document.getElementById("mode-modal").classList.add("open"); }
+    function openKits(type) {
+      currentQueueType = type;
+      document.getElementById("mode-modal").classList.remove("open");
+      document.getElementById("kit-modal-title").textContent = (type === "ranked" ? "RANKED DUELS" : "UNRANKED DUELS") + " — PICK YOUR KIT";
+      document.getElementById("kit-modal").classList.add("open");
+    }
+    function toggleModMenu() { document.getElementById("oneclient-overlay").classList.toggle("open"); }
+    function returnHome() { document.getElementById("oneclient-overlay").classList.remove("open"); document.body.classList.remove("in-game"); }
+
+    addEventListener("keydown", e => {
+      if (e.code === "Escape") closeAll();
+      if (e.code === "ShiftRight") toggleModMenu();
+      if (e.code === "AltLeft") document.getElementById("val-persp").textContent = "ON (360°)";
+    });
+    addEventListener("keyup", e => {
+      if (e.code === "AltLeft") document.getElementById("val-persp").textContent = "OFF (ALT)";
+    });
+
+    // ===== GLOBAL LEADERBOARDS MODAL (LIVE API) =====
+    function openLeaderboards() {
+      closeAll();
+      document.getElementById("lb-modal").classList.add("open");
+      const tabs = document.getElementById("lb-mode-tabs");
+      if (!tabs.children.length) {
+        ALL_MODES.forEach((mode, i) => {
+          const btn = document.createElement("button");
+          btn.className = "lb-chip" + (i === 0 ? " active" : "");
+          btn.textContent = mode;
+          btn.onclick = () => {
+            document.querySelectorAll(".lb-chip").forEach(c => c.classList.remove("active"));
+            btn.classList.add("active");
+            renderLB(mode);
+          };
+          tabs.appendChild(btn);
+        });
+      }
+      renderLB("Overall");
+    }
+
+    async function renderLB(mode) {
+      const body = document.getElementById("lb-modal-body");
+      body.innerHTML = `<tr><td colspan="5" style="color:var(--muted)">Loading ${mode} rankings...</td></tr>`;
+      try {
+        const key = mode === "Overall" ? "Overall" : mode.toLowerCase().replace(/\s+/g, "");
+        const res = await fetch(`${LIVE_LB_API}?mode=${encodeURIComponent(key)}`);
+        const rows = await res.json();
+        body.innerHTML = rows.length
+          ? rows.map((p, i) => `<tr><td><b>#${i+1}</b></td><td>${p.name}</td><td>${p.mode}</td><td class="elo-pill">${p.elo}</td><td>${p.w} / ${p.l}</td></tr>`).join("")
+          : `<tr><td colspan="5" style="color:var(--muted)">No ranked matches yet for ${mode}.</td></tr>`;
+      } catch {
+        body.innerHTML = `<tr><td colspan="5" style="color:var(--muted)">Leaderboard server offline — deploy server.js to go live.</td></tr>`;
+      }
+    }
+
+    // ===== REGULAR SURVIVAL / MULTIPLAYER =====
+    function launchRegularEagler(screen) {
+      closeAll();
+      if (typeof main === "function") {
+        document.body.classList.add("in-game");
+        window.eaglercraftXOpts = {
+          container: "game_frame", assetsURI: "assets.epk", localesURI: "lang/",
+          servers: screen === "multiplayer" ? [{ addr: DUEL_SERVER_WSS, name: "MINTY RANKED — Official Server" }] : []
+        };
+        main();
+        toast(screen === "survival" ? "Opening Survival / Singleplayer..." : "Opening Multiplayer Server List...");
+      } else {
+        toast(`Launching regular ${screen.toUpperCase()}! Drop classes.js + assets.epk next to index.html.`);
+      }
+    }
+
+    // ===== LIVE WEBSOCKET QUEUE -> MATCH FOUND -> DUEL SERVER =====
+    function startQueue(kitId, kitLabel) {
+      document.getElementById("kit-modal").classList.remove("open");
+      document.getElementById("queue-modal").classList.add("open");
+      const spinner = document.getElementById("q-spinner"), title = document.getElementById("q-title"),
+            sub = document.getElementById("q-sub"), timer = document.getElementById("q-timer"),
+            vsRow = document.getElementById("vs-row"), cancelBtn = document.getElementById("q-cancel");
+
+      spinner.style.display = "block"; vsRow.style.display = "none"; timer.style.display = "block"; cancelBtn.style.display = "inline-block";
+      title.textContent = "SEARCHING FOR OPPONENT..."; title.style.color = "var(--text)";
+      sub.textContent = `${currentQueueType.toUpperCase()} • ${kitLabel}`;
+      secondsElapsed = 0; timer.textContent = "00:00";
+      clearInterval(queueTimerId);
+      queueTimerId = setInterval(() => {
+        secondsElapsed++;
+        timer.textContent = `${String(Math.floor(secondsElapsed/60)).padStart(2,"0")}:${String(secondsElapsed%60).padStart(2,"0")}`;
+      }, 1000);
+
+      const playerName = document.getElementById("player-name").textContent;
+      const cmd = `/queue ${currentQueueType} ${kitId}`;
+      navigator.clipboard?.writeText(cmd).catch(() => {});
+
+      if (mmSocket) mmSocket.close();
+      try {
+        mmSocket = new WebSocket(MATCHMAKER_WSS);
+        mmSocket.onopen = () => mmSocket.send(JSON.stringify({ action: "queue", name: playerName, kit: kitId, type: currentQueueType }));
+        mmSocket.onmessage = ev => {
+          const data = JSON.parse(ev.data);
+          if (data.event === "match_found") showMatchFound(playerName, data.opponent, data.oppElo, data.type, data.kit, kitLabel, cmd);
+        };
+        mmSocket.onerror = () => { sub.textContent = "Matchmaker offline — check MATCHMAKER_WSS URL."; };
+      } catch {
+        sub.textContent = "Matchmaker offline — check MATCHMAKER_WSS URL.";
+      }
+    }
+
+    function showMatchFound(me, opp, oppElo, type, kitId, kitLabel, cmd) {
+      clearInterval(queueTimerId);
+      document.getElementById("q-spinner").style.display = "none";
+      document.getElementById("q-timer").style.display = "none";
+      document.getElementById("q-cancel").style.display = "none";
+      const title = document.getElementById("q-title");
+      title.textContent = "MATCH FOUND!"; title.style.color = "var(--mint)";
+      document.getElementById("q-sub").textContent = `Sending you to ${kitLabel} duel server...`;
+      document.getElementById("vs-me").textContent = me;
+      document.getElementById("vs-opp").textContent = opp;
+      document.getElementById("vs-opp-elo").textContent = type === "ranked" ? `${oppElo} ELO` : "UNRANKED";
+      document.getElementById("vs-row").style.display = "grid";
+      setTimeout(() => sendToDuelServer(type, kitId, kitLabel, cmd), 1600);
+    }
+
+    function cancelQueue(silent) {
+      clearInterval(queueTimerId);
+      if (mmSocket && mmSocket.readyState === 1) { mmSocket.send(JSON.stringify({ action: "cancel" })); mmSocket.close(); }
+      document.getElementById("queue-modal").classList.remove("open");
+      if (!silent) toast("Queue cancelled.");
+    }
+
+    function sendToDuelServer(type, kitId, kitLabel, cmd) {
+      closeAll();
+      if (typeof main === "function") {
+        document.body.classList.add("in-game");
+        window.eaglercraftXOpts = {
+          container: "game_frame", assetsURI: "assets.epk", localesURI: "lang/",
+          joinServer: DUEL_SERVER_WSS,
+          servers: [{ addr: DUEL_SERVER_WSS, name: `MINTY DUELS — ${kitLabel}` }]
+        };
+        main();
+        toast(`Joining ${type.toUpperCase()} ${kitLabel}! (${cmd} copied)`);
+      } else {
+        toast(`MATCH READY: ${type.toUpperCase()} ${kitLabel} → Drop classes.js + assets.epk to join ${DUEL_SERVER_WSS}`);
+      }
+    }
+
+    // ===== RIGHT-SHIFT TABS & MOD TOGGLES =====
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-page").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+    function toggleMod(btn, id) { btn.classList.toggle("on"); document.getElementById(id).classList.toggle("hidden"); }
+
+    // ===== RESOURCE PACK MANAGER =====
+    const packs = JSON.parse(localStorage.getItem("minty_packs") || '["Minty 16x (Default)","NethPot Clean 32x","Default 1.8.8"]');
+    let activePack = localStorage.getItem("minty_active_pack") || packs[0];
+    function renderPacks() {
+      document.getElementById("packs-grid").innerHTML = packs.map(name => `
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">${name}</span>
+            <span style="font-size:11px;font-weight:800;color:${name===activePack?"var(--mint)":"var(--muted)"}">${name===activePack?"EQUIPPED":"READY"}</span>
+          </div>
+          <button class="btn-mint" onclick="equipPack('${name.replace(/'/g,"")}')">${name===activePack?"ACTIVE":"EQUIP PACK"}</button>
+        </div>`).join("");
+    }
+    function equipPack(name) { activePack = name; localStorage.setItem("minty_active_pack", name); renderPacks(); toast(`Equipped ${name}!`); }
+    function uploadPack(e) {
+      const f = e.target.files[0]; if (!f) return;
+      packs.unshift(f.name); localStorage.setItem("minty_packs", JSON.stringify(packs)); equipPack(f.name);
+    }
+    renderPacks();
+
+    // ===== ONECLIENT MUSIC (SPOTIFY) =====
+    function loadSpotify() {
+      const raw = document.getElementById("spotify-url").value.trim();
+      const match = raw.match(/open\.spotify\.com\/(track|album|playlist)\/([a-zA-Z0-9]+)/);
+      if (!match) { toast("Paste a valid Spotify track, album, or playlist URL."); return; }
+      document.getElementById("spotify-frame").src = `https://open.spotify.com/embed/${match[1]}/${match[2]}?utm_source=generator&theme=0`;
+      toast("Spotify loaded!");
+    }
+
+    // ===== DAWN FRAMES — BUILT-IN OBS SCREEN RECORDER =====
+    let mediaRecorder = null, recChunks = [], recStream = null, recTimerId = null, recSeconds = 0;
+    async function startRecording() {
+      try {
+        const wantAudio = document.getElementById("rec-audio").checked;
+        const wantMic = document.getElementById("rec-mic").checked;
+        const displayStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60, max: 60 } }, audio: wantAudio });
+        const tracks = [...displayStream.getVideoTracks(), ...displayStream.getAudioTracks()];
+        if (wantMic) { const micStream = await navigator.mediaDevices.getUserMedia({ audio: true }); tracks.push(...micStream.getAudioTracks()); }
+        recStream = new MediaStream(tracks); recChunks = [];
+        const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus") ? "video/webm;codecs=vp9,opus" : "video/webm";
+        mediaRecorder = new MediaRecorder(recStream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recChunks.push(e.data); };
+        mediaRecorder.onstop = saveRecording;
+        displayStream.getVideoTracks()[0].onended = () => stopRecording();
+        mediaRecorder.start(200); recSeconds = 0;
+        document.getElementById("hud-rec").classList.add("rec-live");
+        document.getElementById("rec-status-pill").textContent = "RECORDING";
+        document.getElementById("rec-status-pill").style.color = "#ff5b6e";
+        document.getElementById("btn-rec-start").disabled = true;
+        document.getElementById("btn-rec-stop").disabled = false;
+        recTimerId = setInterval(() => {
+          recSeconds++;
+          document.getElementById("rec-label").textContent = `REC ${String(Math.floor(recSeconds/60)).padStart(2,"0")}:${String(recSeconds%60).padStart(2,"0")}`;
+        }, 1000);
+        toast("Dawn Frames recording started (60 FPS)");
+      } catch { toast("Recording cancelled or blocked by browser."); }
+    }
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
+      if (recStream) { recStream.getTracks().forEach(t => t.stop()); recStream = null; }
+      clearInterval(recTimerId);
+      document.getElementById("hud-rec").classList.remove("rec-live");
+      document.getElementById("rec-label").textContent = "REC 00:00";
+      document.getElementById("rec-status-pill").textContent = "IDLE";
+      document.getElementById("rec-status-pill").style.color = "var(--muted)";
+      document.getElementById("btn-rec-start").disabled = false;
+      document.getElementById("btn-rec-stop").disabled = true;
+    }
+    function saveRecording() {
+      const blob = new Blob(recChunks, { type: "video/webm" });
+      const url = URL.createObjectURL(blob);
+      const name = `MintyRanked-${new Date().toISOString().replace(/[:.]/g, "-")}.webm`;
+      const a = document.createElement("a"); a.href = url; a.download = name; a.click();
+      const list = document.getElementById("rec-clips-list");
+      if (list.textContent.includes("No clips")) list.innerHTML = "";
+      const link = document.createElement("a"); link.href = url; link.download = name; link.textContent = `⬇ ${name}`;
+      link.style.cssText = "display:block;color:var(--mint);margin-top:6px;text-decoration:none;font-weight:700;";
+      list.prepend(link);
+      toast("Clip saved! Check your Downloads folder.");
+    }
+
+    // ===== DRAGGABLE HUD =====
+    document.querySelectorAll("[data-drag]").forEach(el => {
+      let dragging = false, offX = 0, offY = 0;
+      el.addEventListener("mousedown", e => {
+        dragging = true; const r = el.getBoundingClientRect();
+        offX = e.clientX - r.left; offY = e.clientY - r.top;
+        el.style.right = "auto"; el.style.bottom = "auto";
+      });
+      addEventListener("mousemove", e => { if (!dragging) return; el.style.left = (e.clientX - offX) + "px"; el.style.top = (e.clientY - offY) + "px"; });
+      addEventListener("mouseup", () => dragging = false);
+    });
+
+    // ===== KEYSTROKES + CPS + MINTY SHIELD v2 =====
+    const clicks = [], clickIntervals = [];
+    let acFlags = 0, lastClickTime = 0;
+
+    function reportAC(reason) {
+      acFlags++;
+      document.getElementById("ac-flags").textContent = acFlags;
+      const st = document.getElementById("ac-status");
+      st.textContent = "FLAGGED"; st.style.color = "var(--red)";
+      if (mmSocket && mmSocket.readyState === 1) {
+        mmSocket.send(JSON.stringify({ action: "ac_flag", name: document.getElementById("player-name").textContent, reason }));
+      }
+    }
+
+    addEventListener("keydown", e => { const k = document.getElementById("k-" + e.code); if (k) k.classList.add("active"); });
+    addEventListener("keyup", e => { const k = document.getElementById("k-" + e.code); if (k) k.classList.remove("active"); });
+    addEventListener("mousedown", e => {
+      if (e.button !== 0) return;
+      const now = performance.now();
+      clicks.push(now);
+      while (clicks.length && now - clicks[0] > 1000) clicks.shift();
+      document.getElementById("val-cps").textContent = clicks.length;
+      document.getElementById("k-LMB").textContent = `LMB • ${clicks.length} CPS`;
+      document.getElementById("k-LMB").classList.add("active");
+      setTimeout(() => document.getElementById("k-LMB").classList.remove("active"), 70);
+
+      if (clicks.length > 22) reportAC(`High CPS spike (${clicks.length} CPS)`);
+      if (lastClickTime > 0) {
+        clickIntervals.push(now - lastClickTime);
+        if (clickIntervals.length > 12) clickIntervals.shift();
+        if (clickIntervals.length === 12) {
+          const avg = clickIntervals.reduce((a, b) => a + b, 0) / 12;
+          const variance = clickIntervals.reduce((a, b) => a + Math.pow(b - avg, 2), 0) / 12;
+          if (avg < 90 && variance < 4) reportAC(`Constant-interval autoclicker (avg=${avg.toFixed(1)}ms)`);
+        }
+      }
+      lastClickTime = now;
+    });
+
+    // ===== FPS & MIN FPS =====
+    let frames = 0, last = performance.now(), minFps = 999;
+    (function fpsLoop() {
+      frames++; const now = performance.now();
+      if (now - last >= 1000) {
+        document.getElementById("val-fps").textContent = frames;
+        if (frames < minFps) minFps = frames;
+        document.getElementById("val-min-fps").textContent = minFps;
+        frames = 0; last = now;
+      }
+      requestAnimationFrame(fpsLoop);
+    })();
+
+    function copyCmd(cmd) { navigator.clipboard?.writeText(cmd).then(() => toast(`Copied ${cmd} — Press T and Ctrl+V in-game!`)); }
+    function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block"; setTimeout(() => t.style.display = "none", 3200); }
+  </script>
+</body>
+</html>
